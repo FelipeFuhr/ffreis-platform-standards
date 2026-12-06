@@ -1,0 +1,74 @@
+# Rust push-time gate — OPT-IN, and scoped to pushes that can change its verdict.
+#
+# The platform default is NOT to gate on push. README "How to consume" says it
+# plainly: do not add a per-repo `pre-push` block, because the heavy suite runs
+# via `lefthook run complex --all-files` at the draft->ready gate. That default
+# stands, and this file does not change it — including base.yml + rust.yml alone
+# still gives you no pre-push hook.
+#
+# Six repos hand-rolled the forbidden shape anyway:
+#
+#     pre-push:
+#       commands:
+#         ci:
+#           run: make ci          # <- no glob
+#
+# Unglobbed, that is a full cold workspace build on EVERY push: 15-25 minutes
+# and several GB of RAM on an aws-sdk dependency tree, paid in full by a push
+# that touches only workflow YAML — which cannot make `make ci` fail
+# differently than it did on the previous push, because nothing `make ci` reads
+# has changed. On a host already short of RAM it is also the push most likely to
+# OOM the desktop, for the least possible information.
+#
+# This file is the supported middle ground: a repo that genuinely wants a
+# push-time safety net opts in here and gets a correctly scoped one, instead of
+# re-deriving the broken version.
+#
+#   remotes:
+#     - git_url: https://github.com/FelipeFuhr/ffreis-platform-standards
+#       ref: v1.13.0
+#       configs:
+#         - lefthook/base.yml
+#         - lefthook/rust.yml
+#         - lefthook/rust-prepush.yml      # <- opt in
+#
+# IMPORTANT — delete any local `pre-push:` block when adopting this. A local
+# command REPLACES a remote command of the same name wholesale; the remote
+# `glob` does NOT survive the merge. A leftover local `ci` command silently
+# reinstates the unscoped build and this file will appear to do nothing.
+# Confirm what lefthook actually resolved with `lefthook dump`.
+#
+# Scope — every pattern below can change what `make ci`
+# (fmt-check + lint + test + sec) reports:
+#   *.rs            the code it compiles, lints and tests
+#   *.toml          Cargo.toml (deps, features), deny.toml, rustfmt.toml, clippy.toml
+#   Cargo.lock      the resolved versions `make sec` audits
+#   Makefile, *.mk  what `make ci` itself does
+#   rust-toolchain  the compiler it runs
+# Both bare and `**/` forms are listed deliberately — see the glob convention
+# header in lefthook/base.yml for why dropping the bare form breaks this.
+#
+# A push matching none of them is still gated by the hooks that CAN fail on it:
+# workflow YAML by actionlint's own pre-push (lefthook/actionlint.yml), secrets
+# and hygiene at pre-commit, and the whole tree by `complex` at draft->ready.
+#
+# Escape hatches, increasing bluntness:
+#   lefthook run pre-push --all-files   # force the gate on a push it would skip
+#   LEFTHOOK=0 git push                 # skip every hook (loses actionlint too)
+#   git push --no-verify                # same
+pre-push:
+  parallel: false
+  commands:
+    ci:
+      glob:
+        - "*.rs"
+        - "**/*.rs"
+        - "*.toml"
+        - "**/*.toml"
+        - "Cargo.lock"
+        - "**/Cargo.lock"
+        - "Makefile"
+        - "*.mk"
+        - "**/*.mk"
+        - "rust-toolchain"
+      run: make ci
