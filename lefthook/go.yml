@@ -43,21 +43,35 @@ complex:
   parallel: false
   commands:
     quality-gates:
-      glob: "**/*.{go,mod,sum}"
+      glob:
+        - "*.go"
+        - "**/*.go"
+        - "go.mod"
+        - "go.sum"
+        - "**/go.mod"
+        - "**/go.sum"
       run: make quality-gates
     integration-coverage:
-      glob: "**/*.go"
+      glob:
+        - "*.go"
+        - "**/*.go"
       run: make integration-coverage-gate
 
 release:
   parallel: false
   commands:
     cross-build:
-      glob: "**/*.go"
+      glob:
+        - "*.go"
+        - "**/*.go"
       run: make build-all
     mutation:
-      glob: "**/*.go"
+      glob:
+        - "*.go"
+        - "**/*.go"
       run: make mutation
     fuzz:
-      glob: "**/*.go"
+      glob:
+        - "*.go"
+        - "**/*.go"
       run: make fuzz

@@ -13,8 +13,12 @@
 pre-commit:
   commands:
     swiftformat:
-      glob: "**/*.swift"
+      glob:
+        - "*.swift"
+        - "**/*.swift"
       run: make swiftformat
     swiftlint:
-      glob: "**/*.swift"
+      glob:
+        - "*.swift"
+        - "**/*.swift"
       run: make swiftlint

@@ -1,7 +1,9 @@
 pre-commit:
   commands:
     fmt-check:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       run: make fmt-check
 
 # Heavy whole-tree tiers — see lefthook/base.yml for the run model.
@@ -14,29 +16,47 @@ complex:
   parallel: false
   commands:
     lint:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       run: make lint
     test:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       run: make test
     sec:
-      glob: "**/*.{rs,toml}"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
+        - "*.toml"
+        - "**/*.toml"
+        - "Cargo.lock"
+        - "**/Cargo.lock"
       run: make sec
     coverage:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       run: make coverage-gate
     integration-coverage:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       run: make integration-coverage-gate
 
 release:
   parallel: false
   commands:
     release-build:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       run: make build-release
     mutation:
-      glob: "**/*.rs"
+      glob:
+        - "*.rs"
+        - "**/*.rs"
       # DIFF-SCOPED on purpose — `make mutation-diff`, not `make mutation`.
       #
       # This tier fires on every branch whose commits imply a minor/major bump,

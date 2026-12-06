@@ -3,7 +3,9 @@ pre-commit:
     fmt-check:
       run: make fmt-check
     lint:
-      glob: "**/*.tf"
+      glob:
+        - "*.tf"
+        - "**/*.tf"
       run: tflint --recursive --format compact
 
 # Heavy whole-tree tiers — see lefthook/base.yml for the run model.
@@ -14,7 +16,9 @@ complex:
   parallel: false
   commands:
     validate:
-      glob: "**/*.tf"
+      glob:
+        - "*.tf"
+        - "**/*.tf"
       run: make validate
 
 release:
@@ -24,8 +28,12 @@ release:
     # it out of complex; it only runs on version-significant changes, and only
     # if the repo exposes a safe (dev-targeted) `plan` target.
     plan:
-      glob: "**/*.tf"
+      glob:
+        - "*.tf"
+        - "**/*.tf"
       run: make plan
     sec:
-      glob: "**/*.tf"
+      glob:
+        - "*.tf"
+        - "**/*.tf"
       run: make sec

@@ -80,6 +80,24 @@ hooks plus the heavy `complex`/`release` groups. Do not add a per-repo
 `pre-push: test` block — the heavy suite runs via
 `lefthook run complex --all-files` at the draft→ready gate, not on every push.
 `ref: main` always tracks latest; pin to a tag (`ref: v1.0.0`) for stability.
+
+#### If you really do want a push-time gate
+
+Add `lefthook/rust-prepush.yml` to `configs:` rather than hand-rolling a
+`pre-push` block. A hand-rolled one has no `glob`, so it runs the full suite on
+*every* push — a cold workspace build (15-25 min, several GB of RAM on an
+aws-sdk dependency tree) paid in full by a push that touches only workflow YAML
+and therefore cannot change the result. The shared config runs `make ci` only
+for pushes carrying files `make ci` actually reads.
+
+When adopting it, **delete the local `pre-push:` block**: a local command
+replaces a remote one of the same name wholesale and the remote `glob` does not
+survive the merge, so a leftover local `ci` silently reinstates the unscoped
+build. `lefthook dump` shows what actually resolved.
+
+Force the gate on a push its globs would skip with
+`lefthook run pre-push --all-files`.
+
 Run the `complex` / `release` groups explicitly:
 
 ```bash

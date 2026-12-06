@@ -1,7 +1,9 @@
 pre-commit:
   commands:
     fmt-check:
-      glob: "**/*.py"
+      glob:
+        - "*.py"
+        - "**/*.py"
       run: make fmt-check
 
 # Heavy whole-tree tiers — see lefthook/base.yml for the run model.
@@ -14,18 +16,26 @@ complex:
   parallel: false
   commands:
     lint:
-      glob: "**/*.py"
+      glob:
+        - "*.py"
+        - "**/*.py"
       run: make lint
     test:
-      glob: "**/*.py"
+      glob:
+        - "*.py"
+        - "**/*.py"
       run: make coverage
     integration-coverage:
-      glob: "**/*.py"
+      glob:
+        - "*.py"
+        - "**/*.py"
       run: make integration-coverage-gate
 
 release:
   parallel: false
   commands:
     mutation:
-      glob: "**/*.py"
+      glob:
+        - "*.py"
+        - "**/*.py"
       run: make mutation

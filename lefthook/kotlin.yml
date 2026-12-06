@@ -11,13 +11,32 @@
 pre-commit:
   commands:
     ktlint:
-      glob: "**/*.{kt,kts}"
+      glob:
+        - "*.kt"
+        - "**/*.kt"
+        - "*.kts"
+        - "**/*.kts"
       run: make ktlint
     detekt:
-      glob: "**/*.kt"
+      glob:
+        - "*.kt"
+        - "**/*.kt"
       run: make detekt
 
+# Scoped so a push that cannot change the verdict does not pay for it: the
+# Gradle unit-test suite is minutes of wall clock, and a docs- or
+# workflow-only push cannot make it fail differently than the last run.
+# Force it on a push the globs skip with `lefthook run pre-push --all-files`.
 pre-push:
   commands:
     android-test:
+      glob:
+        - "*.kt"
+        - "**/*.kt"
+        - "*.kts"
+        - "**/*.kts"
+        - "**/*.gradle"
+        - "**/*.gradle.kts"
+        - "**/gradle.properties"
+        - "**/libs.versions.toml"
       run: make android-test
