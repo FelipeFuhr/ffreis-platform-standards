@@ -5,7 +5,9 @@ pre-commit:
       # Ansible has no dedicated file extension, so scope by the conventional
       # directory names rather than a bare *.{yml,yaml} glob (which would also
       # match workflow files, lefthook configs, k8s manifests, ...).
-      glob: "{ansible,playbooks,roles}/**/*.{yml,yaml}"
+      glob:
+        - "{ansible,playbooks,roles}/*.{yml,yaml}"
+        - "{ansible,playbooks,roles}/**/*.{yml,yaml}"
       run: |
         set -eu
         command -v yamllint >/dev/null 2>&1 || { echo "skip: yamllint not installed"; exit 0; }
@@ -19,7 +21,9 @@ complex:
     lint:
       # Deeper semantic/best-practice pass (ansible-lint) — too slow for every
       # commit, same rationale as python.yml's mypy and rust.yml's clippy.
-      glob: "{ansible,playbooks,roles}/**/*.{yml,yaml}"
+      glob:
+        - "{ansible,playbooks,roles}/*.{yml,yaml}"
+        - "{ansible,playbooks,roles}/**/*.{yml,yaml}"
       run: |
         set -eu
         make -n lint >/dev/null 2>&1 || { echo "skip: no 'lint' target"; exit 0; }
@@ -33,13 +37,17 @@ release:
     # delegated to the Makefile; no built-in CLI fallback since the
     # playbook/inventory selection is inherently repo-specific.
     dry-run:
-      glob: "{ansible,playbooks,roles}/**/*.{yml,yaml}"
+      glob:
+        - "{ansible,playbooks,roles}/*.{yml,yaml}"
+        - "{ansible,playbooks,roles}/**/*.{yml,yaml}"
       run: |
         set -eu
         make -n dry-run >/dev/null 2>&1 || { echo "skip: no 'dry-run' target"; exit 0; }
         make dry-run
     sec:
-      glob: "{ansible,playbooks,roles}/**/*.{yml,yaml}"
+      glob:
+        - "{ansible,playbooks,roles}/*.{yml,yaml}"
+        - "{ansible,playbooks,roles}/**/*.{yml,yaml}"
       run: |
         set -eu
         if make -n sec >/dev/null 2>&1; then

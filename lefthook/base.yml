@@ -1,3 +1,39 @@
+# ----------------------------------------------------------------------------
+# GLOB CONVENTION — read before editing any `glob:` in this directory.
+#
+# 1. `**/` matches ONE OR MORE directory levels, never zero.
+#
+#    So `**/*.toml` does NOT match a root-level `Cargo.toml`, and `**/*.tf` does
+#    not match a root-level `main.tf`. Every nested pattern needs a bare
+#    sibling:
+#
+#        glob:
+#          - "*.tf"          # root-level
+#          - "**/*.tf"       # nested
+#
+#    Measured consequences before this was fixed: terraform.yml's pre-commit
+#    tflint skipped a root `main.tf`, ansible.yml's yamllint skipped
+#    `ansible/site.yml` and `playbooks/deploy.yml`, and python.yml's fmt-check
+#    skipped a root `setup.py`/`conftest.py`.
+#
+#    `.github/workflows/*.{yml,yaml}` in actionlint.yml needs no bare sibling: a
+#    single `*` matches direct children, which is all that directory has.
+#
+# 2. `glob` only filters in REAL hook stages — `pre-commit`, `pre-push`.
+#
+#    In the custom `complex` / `release` groups it is INERT: every command runs
+#    regardless. Verified on lefthook 2.1.4 — a command globbed `**/*.nope`,
+#    matching nothing in the repo, still executed, both bare and with
+#    `--all-files`. The globs there are documentation of intent, not scoping, so
+#    do not rely on them to keep a command from running; those groups are
+#    whole-tree verification by design.
+#
+# 3. Check a glob instead of guessing:
+#
+#        lefthook run <hook> --file <path>
+#
+#    A filtered-out command reports `(skip) no matching push files`.
+# ----------------------------------------------------------------------------
 pre-commit:
   parallel: true
   commands:
