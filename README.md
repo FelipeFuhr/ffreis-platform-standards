@@ -160,7 +160,7 @@ PLATFORM_STANDARDS_SHA ?= <commit-sha>  # vX.Y.Z
 PLATFORM_STANDARDS_RAW ?= https://raw.githubusercontent.com/FelipeFuhr/ffreis-platform-standards
 
 DEV_GATE := SECRET_ENV_FILE="$(SECRET_ENV_FILE)" \
-            DEV_GATE_SECRET_SUFFIX=VANESSASOGARI \
+            DEV_GATE_SECRET_SUFFIX=ACMESITE \
             DEV_GATE_HOSTS="vanessa.ffreis.com" \
             scripts/dev-gate-secret.sh
 

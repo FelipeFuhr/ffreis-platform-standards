@@ -23,8 +23,8 @@
 #   DEV_GATE_SECRET_SUFFIX  (required) Identifies the product. The full
 #                           variable name resolved from $SECRET_ENV_FILE is
 #                           DEV_ACCESS_TOKEN_<DEV_GATE_SECRET_SUFFIX>, e.g.
-#                           DEV_GATE_SECRET_SUFFIX=VANESSASOGARI resolves
-#                           DEV_ACCESS_TOKEN_VANESSASOGARI.
+#                           DEV_GATE_SECRET_SUFFIX=ACMESITE resolves
+#                           DEV_ACCESS_TOKEN_ACMESITE.
 #   DEV_GATE_HOSTS          (required) Human-readable description of the
 #                           gated host(s), used only in the warning message
 #                           printed when the secret cannot be resolved. Printed
@@ -67,7 +67,7 @@ set -euo pipefail
 if [[ -z "${DEV_GATE_SECRET_SUFFIX:-}" ]]; then
   echo "dev-gate-secret.sh: DEV_GATE_SECRET_SUFFIX is not set." >&2
   echo "The calling Makefile must set it before invoking this script, e.g.:" >&2
-  echo "  DEV_GATE_SECRET_SUFFIX=VANESSASOGARI" >&2
+  echo "  DEV_GATE_SECRET_SUFFIX=ACMESITE" >&2
   echo "See this script's own header comment for the full contract." >&2
   exit 1
 fi
