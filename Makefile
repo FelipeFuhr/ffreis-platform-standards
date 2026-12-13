@@ -103,6 +103,7 @@ test: ## Run the repo's behaviour locks (hermetic; stubs cargo)
 	@bash scripts/metric-coverage-report-selftest.sh
 	@bash scripts/gate-registries-selftest.sh
 	@bash scripts/audit-make-inline-comments-selftest.sh
+	@bash scripts/dev-gate-secret-selftest.sh
 
 shellcheck: ## Lint shell scripts
 	@if command -v shellcheck >/dev/null 2>&1; then \

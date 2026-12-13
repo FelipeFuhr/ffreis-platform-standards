@@ -140,6 +140,21 @@ jobs:
         bash scripts/audit-make-inline-comments-selftest.sh
         bash scripts/audit-make-inline-comments.sh
 
+  # Behaviour lock for scripts/dev-gate-secret.sh -- the shared resolver
+  # promoted from ffreis-markforge-infra's own copy. Locks that the
+  # generalization (hardcoded suffix/hosts -> DEV_GATE_SECRET_SUFFIX /
+  # DEV_GATE_HOSTS env vars the calling Makefile sets) kept every
+  # consumer-visible behavior and security property unchanged, and that both
+  # new required vars fail loudly -- before resolving anything -- when unset.
+  dev-gate-secret-selftest:
+    name: dev-gate-secret self-test
+    permissions:
+      contents: read
+    uses: FelipeFuhr/ffreis-workflows-general/.github/workflows/general-run-commands.yml@287f836a726a35af37bd24561fc687f66eaeb92f # v1.7.0
+    with:
+      commands: |
+        bash scripts/dev-gate-secret-selftest.sh
+
   shellcheck:
     name: Shell scripts
     permissions:

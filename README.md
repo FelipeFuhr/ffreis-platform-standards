@@ -61,6 +61,15 @@ SHAs via its own `renovate.json`.
   `--template <name>`), reporting `MISSING:` paths present in the template but
   absent in the repo. Exit `0` at parity, `2` if any file is missing, `3` bad
   invocation, `4` no `.copier-answers.yaml` and no `--template`.
+- **Dev-gate secret resolver** (`scripts/dev-gate-secret.sh`) — resolves a
+  Terraform dev-access-cookie-gate secret (`TF_VAR_dev_access_secret`) from the
+  environment, falling back to the operator's local `~/.config/ffreis/secret.env`
+  store, so a `plan`/`apply` never requires the value typed or exported by hand
+  — and fails loudly, not silently, if it cannot be resolved. Promoted from
+  `ffreis-markforge-infra`, which hit a real incident from the hand-rolled
+  version of this guard going silent. Consuming Makefiles set
+  `DEV_GATE_SECRET_SUFFIX` and `DEV_GATE_HOSTS` before invoking it — see
+  "Dev-gate secret resolver" below.
 
 ## How to consume
 
@@ -141,6 +150,42 @@ bash scripts/check-repo-parity.sh <repo-dir>            # autodetect template
 bash scripts/check-repo-parity.sh --template go-cli <repo-dir>
 ```
 
+### Dev-gate secret resolver
+
+Download it by pinned SHA (same pattern as `scripts/install_act.sh`) and wrap
+the `plan`/`apply` targets' terraform invocation through it:
+
+```makefile
+PLATFORM_STANDARDS_SHA ?= <commit-sha>  # vX.Y.Z
+PLATFORM_STANDARDS_RAW ?= https://raw.githubusercontent.com/FelipeFuhr/ffreis-platform-standards
+
+DEV_GATE := SECRET_ENV_FILE="$(SECRET_ENV_FILE)" \
+            DEV_GATE_SECRET_SUFFIX=ACMESITE \
+            DEV_GATE_HOSTS="vanessa.ffreis.com" \
+            scripts/dev-gate-secret.sh
+
+hook-scripts: ## also fetch the dev-gate secret resolver
+	@curl -fsSL "$(PLATFORM_STANDARDS_RAW)/$(PLATFORM_STANDARDS_SHA)/scripts/dev-gate-secret.sh" \
+		-o scripts/dev-gate-secret.sh && chmod +x scripts/dev-gate-secret.sh
+
+_check_dev_access_secret:
+	@$(DEV_GATE) --check
+
+plan: _check_dev_access_secret
+	@$(DEV_GATE) terraform plan ...
+```
+
+`DEV_GATE_SECRET_SUFFIX` (builds `DEV_ACCESS_TOKEN_<SUFFIX>`, the variable name
+in the operator's `~/.config/ffreis/secret.env`) and `DEV_GATE_HOSTS` (the
+gated host(s), named in the warning if the secret cannot be resolved) are both
+**required** — the script fails immediately, before resolving anything, if
+either is unset. `DEV_GATE_HOSTS` is printed with `printf %b`, so a literal
+`\n` in its value becomes a real line break for naming several hosts (e.g.
+`"BOTH\n  host-a.example.com  and  host-b.example.com"`); a single host just
+reads naturally as-is. See the script's own header comment for the full
+contract (fallback order, `CONFIRM_NO_DEV_GATE`, and why the secret is never
+echoed, written to a file, or passed as an argv element).
+
 ## Layout
 
 ```
@@ -161,6 +206,7 @@ scripts/
   ci-local-findings.py    classify local-CI findings
   ci-local.env.example    credential template for ~/.config/ffreis/ci-local.env
   bootstrap_lefthook.sh
+  dev-gate-secret.sh      resolve + inject a terraform dev-access gate secret (see "Dev-gate secret resolver")
 lefthook.yml renovate.json   self-referential configs for this repo
 Makefile                  validate-json / validate-yaml / lint / hooks / setup
 AGENTS.md CHANGELOG.md LICENSE
