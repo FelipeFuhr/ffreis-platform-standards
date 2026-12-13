@@ -11,6 +11,15 @@
 # Fixtures are inline rather than checked-in files so a reader sees the input
 # and the expected verdict together, and so an intentionally-invalid registry
 # never sits in metrics/ where another tool might pick it up as real.
+#
+# scan-fix(shellcheck:SC2016): file-level disable — every single-quoted string
+# here is an expected-message fragment from the validator, and the backticks in
+# them (`baseline`, `denominator`, `min_sample`) are the validator's own quoting
+# of field names, not shell expansions. Expanding them would break the assertion
+# this suite exists to make. Twelve `expect_fail` call sites hit this, so one
+# documented file-level exception replaces twelve inline suppressions; it is not
+# inert — without it the repo's shellcheck CI job fails on every PR.
+# shellcheck disable=SC2016
 
 set -euo pipefail
 
