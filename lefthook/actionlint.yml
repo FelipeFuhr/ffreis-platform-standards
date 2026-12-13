@@ -1,8 +1,32 @@
-pre-commit:
-  commands:
-    actionlint:
-      glob: ".github/workflows/*.{yml,yaml}"
-      run: actionlint
+# actionlint — whole-tree workflow linting at PUSH time only.
+#
+# There is deliberately NO `pre-commit` command here. base.yml's
+# `actionlint-workflows` already covers pre-commit, and does it better:
+#
+#   - it lints only the STAGED workflow files (`git diff --cached`), where a
+#     bare `actionlint` re-lints the entire `.github/workflows/` tree on every
+#     commit that touches any one workflow;
+#   - it excludes staged deletions via `--diff-filter=d`, so a delete-only
+#     commit does not fail with actionlint trying to open a removed file;
+#   - it exits 0 when actionlint is not installed, so a contributor without the
+#     binary can still commit.
+#
+# Until 2026-12-12 this file also declared a `pre-commit` command. Because
+# lefthook merges remote configs by command NAME and the two differ
+# (`actionlint` vs `actionlint-workflows`), BOTH ran — and `pre-commit:
+# parallel: true` meant they ran concurrently. Every one of the 58 repos that
+# loads this file also loads base.yml, so the duplicate was universally
+# redundant: two actionlint processes, one of them whole-tree, for work base.yml
+# had already done incrementally. Dropping it regressed no repo.
+#
+# Both configs are always fetched from the same `remotes[].ref`, so a repo
+# pinning an older tag keeps that tag's behaviour for both files and cannot end
+# up with this file's pre-commit removed but base.yml's replacement missing.
+#
+# pre-push stays whole-tree on purpose. That is the stage where linting
+# workflows you did not personally stage is worth the cost, and it is the last
+# gate before CI spends real minutes on a startup_failure — which surfaces as a
+# perpetually PENDING check rather than a red one.
 pre-push:
   commands:
     actionlint:
