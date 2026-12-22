@@ -52,6 +52,87 @@ vacuous declaration nor a quietly-disabled rule validates. Do not put a status s
 such as `"NONE YET"` in `seam` — `seam` names a real code location or stays absent, and
 unenforced debt is expressed as `default: "off"` plus the reason.
 
+## `flags/flagsgen.py` — the projector the registry's consumers call
+
+The registry is a *source*; the dev toolbar, the browser resolver and the
+build/deploy config are GENERATED projections of it. `flags/flagsgen.py` is the
+one generator for the fleet — never a private copy per repo — and a consumer
+wires it by path:
+
+```make
+FLAGS_STANDARDS_DIR ?= /path/to/ffreis-platform-standards
+FLAGSGEN            ?= $(FLAGS_STANDARDS_DIR)/flags/flagsgen.py
+
+flags: flags-validate
+	python3 $(FLAGSGEN) emit-js  --registry flags/flags.json --out src/assets/js/flags.js
+	python3 $(FLAGSGEN) emit-env --registry flags/flags.json --out flags/flags.env
+
+flags-validate:
+	python3 $(FLAGSGEN) validate --registry flags/flags.json --schema flags/flag-registry.schema.json
+
+flags-check:
+	python3 $(FLAGSGEN) check --registry flags/flags.json \
+	  --generated flags/flags.env --generated src/assets/js/flags.js
+```
+
+`emit-js` writes the header, inlines the registry as a JSON literal, and
+appends **`flags/flags-resolver.js` verbatim** — the browser resolver plus the
+registry-driven dev toolbar, which is fixed code and not generated per repo.
+Run the generator from the consumer's repo root: the `source-registry:` line
+records the path as given, and an out-of-tree `--registry` is refused rather
+than stamped as an absolute path.
+
+### The provenance contract, and why the generator had to exist
+
+Both projections carry a `registry-sha256:` header holding `sha256` of the
+registry's **raw bytes** — not canonicalised JSON, so reformatting the registry
+correctly stales them. A consumer's drift gate recomputes exactly that and
+compares: `ffreis-watermarker-detector-web/tools/check_flags.py` and
+`ffreis-markforge-maker/markforge-web/tests/flag_projections_are_current.rs`.
+Both gates are stdlib-only/no-network by design, so they run on every PR
+without the generator present.
+
+**This file was missing from the repo for the whole life of that contract.**
+Both consumers' Makefiles invoked `flags/flagsgen.py` here; it did not exist, so
+the artifacts were **restamped by hand** whenever the registry changed — and a
+hand-restamped provenance header certifies nothing. Two properties follow and
+must not be traded away:
+
+- **Deterministic.** Same registry in, byte-identical artifacts out, on any
+  machine, forever: no timestamp, no hostname, no absolute path, the
+  registry's own key order, one fixed rendering per scalar type (`false`, not
+  Python's `False`). A timestamp alone makes every regeneration a diff and
+  reduces the stamp to decoration.
+- **`--check` / `check` never write.** A staled artifact fails a build instead
+  of being restamped by hand — which is the failure mode that created this
+  mess. Nothing is ever half-written either: emission validates first and
+  writes through a temp file, so a rejected registry leaves the previous
+  artifact intact rather than a truncated one whose stamp still looks
+  plausible.
+
+`scripts/flagsgen-selftest.sh` (run by `make test` and by CI) is the behaviour
+lock, and it asserts the provenance contract itself against `sha256sum` rather
+than against the generator's own hashing. It also reproduces `check_flags.py`'s
+landmark regexes — the `var REGISTRY = {...};` literal, the synchronous boot
+before any `DOMContentLoaded` listener, the single listener — so a change here
+fails here instead of silently in the consumer repos.
+
+### `env` — the variable a flag is read from
+
+Optional; defaults to the flag's `name` uppercased. Declare it when the
+variable already ships under a prefixed name (`WATERMARKER_DETECTOR_API_BASE`
+for `detector_api_base`) so the generated resolver and the deployed service
+cannot disagree. Two flags may not share one variable — the later would
+silently win in `flags.env`, so the generator rejects it.
+
+Worth knowing, because it is how the gap was found: both consumers had been
+declaring `env` against a **vendored copy** of this schema that carried the
+property, while the canonical schema here did not — so their real registries
+failed `scripts/validate-flag-registry.py` with `unknown key \`env\`` on every
+flag. Nothing noticed, because nothing in either consumer ran the canonical
+validator. The field is canonical here now; the vendored copies are the stale
+ones and should be re-synced.
+
 ## Validating a registry
 
 ```bash

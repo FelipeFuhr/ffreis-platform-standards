@@ -99,6 +99,7 @@ test: ## Run the repo's behaviour locks (hermetic; stubs cargo)
 	@bash scripts/mutation-diff-selftest.sh
 	@bash scripts/binary-files-hook-selftest.sh
 	@bash scripts/validate-flag-registry-selftest.sh
+	@bash scripts/flagsgen-selftest.sh
 	@bash scripts/validate-metric-registry-selftest.sh
 	@bash scripts/metric-coverage-report-selftest.sh
 	@bash scripts/gate-registries-selftest.sh

@@ -1,6 +1,14 @@
 remotes:
+  # This repo consumes its OWN published hook config, and the pin had drifted
+  # six minor versions behind what it ships. The symptom was concrete: v1.6.0's
+  # hygiene-binary-files allows `text/*|application/json|application/xml|
+  # application/x-sh|inode/x-empty` only, so staging flags/flags-resolver.js
+  # was rejected as a "binary file" (`file --mime-type` calls a .js file
+  # application/javascript) — a file this repo's own main explicitly allows.
+  # A repo that cannot commit a file type its own standard permits is the
+  # drift this hook set exists to prevent.
   - git_url: https://github.com/FelipeFuhr/ffreis-platform-standards
-    ref: v1.6.0
+    ref: v1.12.0
     configs:
       - lefthook/base.yml
       - lefthook/actionlint.yml

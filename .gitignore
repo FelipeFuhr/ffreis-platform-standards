@@ -1,6 +1,12 @@
 .env
 .bin/
 
+# flags/flagsgen.py imports scripts/validate-flag-registry.py by path rather than
+# reimplementing its structural checks, and Python caches that import as bytecode
+# next to the module. Every consumer's `make flags` therefore writes a
+# __pycache__/ into this checkout, which is not this repo's content.
+__pycache__/
+
 # workspace/ contains Claude context files (CLAUDE.md, AGENTS.md) with private repo names
 # and internal infrastructure details. Never commit these to this public repo.
 workspace/
