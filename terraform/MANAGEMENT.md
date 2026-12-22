@@ -1,0 +1,220 @@
+# Terraform management contract
+
+The fleet's answer to "who is allowed to move live infrastructure, and how".
+Every repo holding a Terraform root stack is bound by this file. It is injected
+into each workspace's generated `AGENTS.md` through the `ci:terraform`
+capability, so a workspace cannot own a stack without seeing these boundaries.
+
+## The tool
+
+**Atlantis is retired.** Decided 2026-09-23 (`ffreis-project-templates` PR #109,
+cut as v1.1.2) after confirming the server was never deployed —
+`platform/ffreis-platform-atlantis` has had its only module commented out since
+it was written, and no `atlantis plan`/`atlantis apply` comment exists anywhere
+in the org's history. Every `atlantis.yaml` in the fleet was dead configuration
+and has been deleted. Do not reintroduce one; a scaffolded `atlantis.yaml` is
+how eight repos came to assert "**Atlantis** manages production applies on PR
+merge" in their `AGENTS.md` for over a year while nothing applied anything.
+
+What replaced it is two layers, and they are not interchangeable:
+
+| Layer | What it is | Scope |
+| --- | --- | --- |
+| **Per-repo PR automation** | `devops/ffreis-workflows-terraform` reusable workflows (`tf-plan`, `tf-apply`, `tf-drift`, `tf-lint`, `tf-security`, `tf-cost`) wired into each repo as `terraform-plan.yml`, `terraform-apply-on-comment.yml`, `drift-detect-*.yml`, `check-resource-renames.yml` | one repo, one PR — **this is the Atlantis replacement** |
+| **Fleet batch operator** | `platform/ffreis-platform-runner` (`plan-all`, `apply-all`, `validate`, `sync-template`) driven by `configs/repos.yaml` | many repos at once, from a workstation or container |
+
+The runner does **not** replace the per-repo automation and must never be the
+only path a stack has: it has no PR, no review gate and no audit trail. Use it
+to answer "what would change across the whole fleet right now", and to find
+stacks whose state has drifted from `main`.
+
+## Credentials: who may apply what
+
+The account is owned by `ws-platform`. Projects do **not** share its key.
+
+| Principal | Role | May touch |
+| --- | --- | --- |
+| Platform (human/bootstrap) | `platform-admin` | the whole account — org, bootstrap, OIDC, shared-infra |
+| A project's CI or operator | `<project>-deployer` (IAM path `/platform/`) | only that project's state prefix, and only resources in its own cost centres |
+
+`platform/ffreis-platform-github-oidc` mints the deployer roles. Each one is:
+
+- **Trusted** only for `repo:<owner>/<repo>:environment:<env>` (plus `pull_request` for
+  plan) through the GitHub Actions OIDC provider — so another repo's workflow cannot
+  assume it.
+- **State-isolated by ARN**: its inline policy permits `s3:GetObject/PutObject/
+  DeleteObject` on `<state-bucket>/<project>/*` only, `s3:ListBucket` under that prefix
+  only, and DynamoDB lock items whose `LockID` matches that prefix. This is the hard
+  boundary — petlook cannot read flemming's state, so it cannot even *plan* flemming's
+  stack, let alone apply it.
+- **Resource-bounded** by a per-project permissions boundary
+  (`<project>-deployer-boundary`) that denies any action on a resource tagged with a
+  different `CostCenter`, and any create that requests one.
+
+### What the boundary does not cover
+
+Both of the boundary's Deny statements are guarded by `Null ... = "false"`, i.e. they
+only bite when the `CostCenter` tag is actually present. Without that guard a create
+call — which has no resource tag yet — would be denied outright and the role could
+create nothing. The cost is that an **untagged** resource is not protected by the
+boundary. Two things close that gap:
+
+1. The state isolation above, which is tag-independent and ARN-exact.
+2. `default_tags` on the provider, which the `terraform-infra` template now emits, so
+   every resource a conforming stack creates carries `CostCenter` at create time.
+
+A stack that sets no `cost_center` gets **no boundary at all** rather than a vacuous
+one, and `fleet-tf-management.py --check` fails on that state so it stays visible.
+
+## The CLI: `tfctl`
+
+One binary (`platform/ffreis-platform-cli`, `make build` → `bin/tfctl`), one descriptor
+per project (`.tfproject.yaml`, generated). `tfctl` resolves the project from the
+directory it runs in and assumes **only** that project's role.
+
+```bash
+cd platform/petlook-infra
+tfctl whoami            # petlook · infra · managed · petlook-deployer
+tfctl plan  --env prod
+tfctl apply --env prod
+```
+
+There is deliberately no `--role` flag, no `TFCTL_ROLE` variable and no override: acting
+as another project requires standing in that project's repo. `destroy` is deliberately
+absent — `terraform destroy` and `make destroy` are denied fleet-wide.
+
+**Why one binary rather than one per repo.** The fleet tried per-repo CLIs and 8 of 12
+infra repos ended up shipping a byte-identical 121-LOC cobra scaffold whose
+`plan`/`apply`/`nuke` were `fmt.Printf` no-ops that exited 0 — `make go-apply` compiled,
+printed a line, applied nothing, and two repos' `AGENTS.md` told agents to use it
+*instead of* terraform. The 2026-09-23 response was to delete the CLI from the template
+(templates #86/#109), which removed the ceremony and the capability together. One real
+binary plus N descriptors keeps the capability and cannot rot into N stubs.
+
+Before `tfctl`, `ffreis-platform-cli`'s only auth path was `auth.AssumeAdminRole`, which
+assumes `platform-admin` — so every project CLI built on the toolkit held the account's
+own key. `auth.AssumeProjectRole` is the scoped counterpart; `AssumeAdminRole` remains
+correct for platform's own stacks and wrong for everything else.
+
+## Onboarding a project
+
+A new infra repo is not onboarded until its deployer role is minted. See `/onboard`
+Step 6b. In short: scaffold (emits `.tfproject.yaml` + `default_tags`) →
+`fleet-tf-management.py --sync-oidc` → platform plans and applies
+`ffreis-platform-github-oidc` → `tfctl whoami` in the new repo names the new role →
+`fleet-tf-management.py --check` is quiet.
+
+## Tiers
+
+A repo's tier is **derived from the workflow files on disk**, never declared by
+hand — `quality-kit/scripts/fleet-tf-management.py` computes it and writes it
+into each repo's `AGENTS.md` as a generated block. A tier therefore cannot be
+aspirational.
+
+### `managed` — plan on PR, apply by comment, drift watched
+
+Requires all of: `terraform-plan.yml`, `terraform-apply-on-comment.yml`,
+a `drift-detect-*.yml` cron, and an AWS OIDC deploy role the apply workflow can
+actually assume.
+
+Boundary: **a merged PR does not apply.** A CODEOWNER comments `/apply <env>`
+and the workflow applies against the PR's head SHA.
+
+Note on enforcement: `.claude/settings.json` has **no** deny rule for
+`terraform apply` or `make apply` — 0 deny rules at workspace level, 21 at user
+level covering `destroy`, prod S3/Lambda/DynamoDB deletion, deployer dispatches and
+force-pushes. So the PR-comment path is convention, not a mechanical block. What IS
+mechanical is the credential scoping above: a local apply still runs as that
+project's deployer role and still cannot reach another project's state.
+
+### `ci-plan-only` — plan runs, nothing applies
+
+A `terraform-plan`/`terraform-apply` workflow exists but there is no
+comment-apply and no drift-detect. Most of the fleet sits here.
+
+Boundary: **assume an un-applied backlog.** A merged Terraform change in one of
+these repos has not reached AWS. Before believing it is in effect, run
+`make plan ENV=<env>` and read it — an empty plan is the only proof. A comment
+claiming behaviour is "live" is a claim about intent. (This is not theoretical:
+`ffreis-forma-infra` carried a merged, reviewed, correct language-routing fix
+whose own first line read "lang routing is now live"; it was not, and one
+`make apply ENV=dev` produced `0 added, 15 changed, 0 destroyed`.)
+
+A long-unapplied stack also bundles unrelated code deploys into any apply —
+`s3_object_version = data.aws_s3_object.<x>_zip.version_id` is read at plan
+time, so an apply picks up whatever the lambdas repo last published. Plan before
+assuming your change is the only change.
+
+### `unmanaged` — local apply only
+
+No Terraform CI at all. Everything above applies, with no plan on the PR either.
+
+## Promotion: `ci-plan-only` → `managed`
+
+In this order. Do not skip step 1.
+
+1. **Create the AWS OIDC deploy role** scoped to
+   `repo:<owner>/<repo>:environment:<env>`. Enabling an apply workflow before
+   the role exists produces a workflow that cannot assume anything — a
+   fake-green path, worse than no workflow.
+2. Add `terraform-apply-on-comment.yml` (pinned to a `ffreis-workflows-terraform`
+   SHA, not `@main`), gated on the commenter being a CODEOWNER.
+3. Add `drift-detect-<env>.yml` as a daily cron that opens a `drift-detect`
+   labelled issue on a non-empty plan.
+4. Add `check-resource-renames.yml` — a PR-time grep that warns when a resource
+   block is removed with no matching `moved {}`. This catches the
+   destroy-then-recreate mistake behind most drift incidents.
+5. Add `apply_heartbeat.tf` recording the applied git SHA as an output, and a
+   `make check-staleness` target that fails a plan when state is more than
+   `STALENESS_THRESHOLD` (default 5) commits behind.
+6. Set `prevent_destroy = true` on every bucket, table and queue holding live
+   data.
+7. CODEOWNERS must require review on `infra/`, `envs/`, `Makefile`, `.github/`.
+8. Re-run `fleet-tf-management.py --sync-agents --sync-runner`; the tier flips
+   on its own once the files are there.
+
+Known gaps in step 5 as written today: `check-staleness` attests that an apply
+was *attempted*, never that it finished, and it compares against local `HEAD`
+with no `origin/main` awareness. Treat a passing staleness gate accordingly.
+
+## Boundaries by workspace
+
+`ws-platform` owns the contract, the shared workflows' wiring, and every stack
+under `platform/` that is not a product edge. A product workspace owns its own
+`*-infra` stack and may change it freely **within** this contract — it may not
+invent a different apply path, re-add `atlantis.yaml`, or enable an apply
+workflow without the OIDC role from step 1. Changes to the contract itself, to
+`devops/ffreis-workflows-terraform`, or to the runner's fleet config are
+upstream-first through `ws-platform`.
+
+## Stack layout
+
+`infra/` at the repo root, with `envs/<env>/backend.hcl` + `terraform.tfvars`.
+`stack/` is the older name and still the majority on disk; new repos use
+`infra/` (`ffreis-project-templates` v1.1.2+). Either is acceptable — the
+inventory reads the real directory — but do not rename an existing stack
+directory just for consistency; the backend key moves with it.
+
+`backend.local.hcl` and `fetched.auto.tfvars.json` are gitignored and generated
+by `platform-bootstrap fetch` at plan/apply time.
+
+## Go CLI wrappers
+
+8 of 12 infra repos ship an identical 121-LOC cobra scaffold whose `plan`/
+`apply`/`nuke` are `fmt.Printf` no-ops that exit 0. Only `ffreis-flemming-infra`,
+`platform/ffreis-platform-org` and `platform/ffreis-platform-shared-infra` have
+CLIs that shell out to Terraform. Before recommending any `make go-*` target,
+grep the repo's `cmd/` and `internal/` for `exec.Command|tfexec\.` — zero hits
+means raw `terraform -chdir=<dir>` or the plain `make plan`/`make apply` targets
+are the only real path. Never report a `go-apply` exit-0 as a successful apply.
+New infra repos get no Go CLI wrapper (`ffreis-project-templates` #86).
+
+## Enforcement
+
+`quality-kit/scripts/fleet-tf-management.py --check` fails on: a surviving
+`atlantis.yaml`; a `tf_working_dir` that does not exist on disk; a stack with no
+`envs/`; an apply workflow with no plan workflow; a stale or missing
+`tf-management` block in a repo's `AGENTS.md`; and a `configs/repos.yaml` that
+has drifted from disk. `ws audit` runs the same check under
+`terraform-management`, so a new stack that skips registration is a FAIL at the
+next session start rather than a discovery months later.
