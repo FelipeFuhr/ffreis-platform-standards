@@ -79,9 +79,46 @@ tfctl plan  --env prod
 tfctl apply --env prod
 ```
 
-There is deliberately no `--role` flag, no `TFCTL_ROLE` variable and no override: acting
-as another project requires standing in that project's repo. `destroy` is deliberately
-absent — `terraform destroy` and `make destroy` are denied fleet-wide.
+There is deliberately no `--role` flag, no `TFCTL_ROLE` variable and no project override:
+acting as another project requires standing in that project's repo. `destroy` is
+deliberately absent — `terraform destroy` and `make destroy` are denied fleet-wide.
+
+### The rescue path: `--as-platform`
+
+The boundary has one hole it cannot close by itself. **Each project's deployer roles are
+declared in that project's own stack**, so when a role's trust policy is wrong, the role
+that would fix it is the role that cannot be assumed. The project is locked out of its
+own repair.
+
+`ffreis-platform-dashboard-infra` is in that state as of 2026-12-22: `origin/main`
+declares `repo:ffreis-org/ffreis-platform-dashboard-infra:*` while the live
+`ffreis-dashboard-prod-terraform-{plan,apply}` roles still trust `repo:FelipeFuhr/...`.
+Its own CI can assume neither role, and the pending apply that carries the fix can only
+be run by the account owner.
+
+Platform holds that key, and `--as-platform` is how it spends it:
+
+```bash
+cd platform/ffreis-platform-dashboard-infra
+AWS_PROFILE=ffreis-platform tfctl plan  --env prod --as-platform
+AWS_PROFILE=ffreis-platform tfctl apply --env prod --as-platform
+```
+
+No project role is assumed; the ambient profile credentials are used directly and every
+invocation prints to stderr which project it touched, which role it skipped, and who it
+ran as. `--account-id` is not required — no project role ARN is built on this path.
+
+It is **refused** where it would not be a rescue:
+
+- **in CI** — the job holds this project's OIDC role and nothing else, so there is no
+  account key to spend and nothing to rescue from inside the locked-out repo;
+- **from a `*-terraform-plan` / `*-terraform-apply` caller** — that is an ordinary scoped
+  session, and printing the platform banner over it would teach operators the banner
+  means nothing.
+
+Use it to repair a project that cannot operate its own stack, and then stop. A project
+that *can* assume its own role must go through it — which is what every other `tfctl`
+invocation does.
 
 **Why one binary rather than one per repo.** The fleet tried per-repo CLIs and 8 of 12
 infra repos ended up shipping a byte-identical 121-LOC cobra scaffold whose

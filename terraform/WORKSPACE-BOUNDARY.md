@@ -28,6 +28,26 @@ tfctl apply --env dev
 `/tf` is the skill wrapper. `destroy` is deliberately absent; `terraform destroy` and
 `make destroy` are denied fleet-wide.
 
+## When you cannot operate your own stack
+
+Your deployer roles are declared in **your own** stack. So if a role's trust policy is
+wrong, the role that would fix it is the role you cannot assume — you are locked out of
+your own repair, and no amount of correct code in your repo changes that.
+
+Do not work around it with raw `terraform` and a borrowed profile. Say so, and ask
+`ws-platform`: platform holds the account key and `tfctl --as-platform` is the sanctioned
+rescue. Platform runs it from **your** repo, so the blast radius is still your stack:
+
+```bash
+cd <your-infra-repo>
+tfctl whoami --verify            # first: shows which of your roles are absent or untrusted
+```
+
+`--verify` reports four distinct outcomes per role — assumable, exists-but-not-assumable,
+absent, or unreadable — because `AccessDenied` alone cannot tell an absent role from an
+untrusted one. If it says your roles are absent or untrusted, that is the signal to
+escalate rather than to retry with different credentials.
+
 ## What you own, and what is upstream
 
 You own your `*-infra` stack and may change it freely *within* this contract. You may
