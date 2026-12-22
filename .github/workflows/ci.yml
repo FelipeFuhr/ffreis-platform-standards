@@ -31,7 +31,7 @@ jobs:
 
   # Validate that all renovate/*.json + flags/*.json files are valid JSON and
   # all lefthook/*.yml + golangci/*.yml configs are valid YAML, then run the
-  # flag-registry validator's behaviour lock.
+  # registry validators' and the flag projector's behaviour locks.
   #
   # The flags/*.json glob mirrors the Makefile's VALIDATE_JSON_PY: the two
   # drifted before (the Makefile validated flags/, CI did not), so a malformed
@@ -61,6 +61,8 @@ jobs:
         "
 
         bash scripts/validate-flag-registry-selftest.sh
+
+        bash scripts/flagsgen-selftest.sh
 
         bash scripts/validate-metric-registry-selftest.sh
 
