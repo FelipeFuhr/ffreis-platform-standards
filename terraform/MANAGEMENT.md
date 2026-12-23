@@ -235,14 +235,82 @@ upstream-first through `ws-platform`.
 
 ## Stack layout
 
-`infra/` at the repo root, with `envs/<env>/backend.hcl` + `terraform.tfvars`.
-`stack/` is the older name and still the majority on disk; new repos use
-`infra/` (`ffreis-project-templates` v1.1.2+). Either is acceptable — the
-inventory reads the real directory — but do not rename an existing stack
-directory just for consistency; the backend key moves with it.
+The descriptor is authoritative. `.tfproject.yaml` names where a repo's root
+module lives, every tool reads it from there, and **no tool may hardcode a
+directory name**. `tfctl` already works this way — it reads the root from the
+descriptor and refuses one that does not exist on disk
+(`pkg/project/project.go`). The directory name is a label, not a contract.
+
+### The one invariant: `envs/` is the root module's sibling
+
+```
+<root>/                     # the Terraform root module
+<root>/../envs/<env>/backend.hcl
+<root>/../envs/<env>/terraform.tfvars
+```
+
+This is already what every Makefile and CI caller in the fleet passes as
+`-backend-config=../envs/<env>/backend.hcl` — the `../` is relative to the root
+module. Measured across all 30 stacks on 2026-12-23: it holds **30/30**.
+
+Do not read `envs/` as a repo-top fixture. For the 29 depth-1 stacks the root's
+sibling *is* the repo top, so the two coincide and a wrong rule passes
+everywhere but one repo — which is exactly how the fleet inventory shipped with
+the repo-top assumption and reported `ffreis-platform-org` as having no state
+location at all (quality-kit #170). `_read_backends` is the authority for the
+state prefix a deployer role may read and lock, so a stack whose backends come
+back empty cannot have its role scoped.
+
+### Depth is free
+
+A root may sit at any depth. `ffreis-platform-org` is rooted at
+`terraform/stack` because it is a polyglot Go + Terraform repo and the Terraform
+has to stay clear of the Go module layout (`cmd/`, `internal/`, `go.mod`,
+`lambda/`); its envs are therefore at `terraform/envs`. That is correct, not
+drift. Any rule that forbids it is a rule against polyglot repos.
+
+### The name, for new repos only
+
+**`infra/`.** The copier template `ffreis-project-templates` emits it
+(renamed from `stack/` in its #109, which also retired Atlantis), and petlook —
+the fleet's only proven-green `managed` stack — uses it.
+
+As measured at `origin/main` on 2026-12-23: 15 `infra/`, 14 `stack/`, 1
+`terraform/stack`. Note that **`ffreis-platform-project-template` is a different
+repo from `ffreis-project-templates`**, still uses `stack/`, and is not the
+active scaffolder — do not read a convention off it.
+
+**Never rename an existing root directory for consistency.** The name is inert;
+a rename costs every open branch in that repo a conflict and buys nothing. The
+14 `stack/` repos stay `stack/` forever unless they are already being
+restructured for another reason.
+
+### Multiple roots
+
+`.tfproject.yaml` accepts a list, so one repo may hold several independently
+applied roots:
+
+```yaml
+roots:
+  - dir: infra            # required, relative to the repo root
+    envs_dir: envs        # optional; defaults to the SIBLING of dir
+    name: main            # optional; defaults to dir. Selects the root on the CLI.
+```
+
+`stack: infra` is the single-root sugar and is exactly equivalent to
+`roots: [{dir: infra}]`. All 30 descriptors use it today and it stays supported;
+declaring both keys is an error. A tool that needs one root from a multi-root
+repo must select it by name — none may silently pick the first.
+
+Roles and cost centres stay **project-level**, not per-root: a deployer role is
+scoped to `<state-bucket>/<project>/*`, which already covers every root in that
+project.
 
 `backend.local.hcl` and `fetched.auto.tfvars.json` are gitignored and generated
-by `platform-bootstrap fetch` at plan/apply time.
+by `platform-bootstrap fetch` at plan/apply time. They are written relative to
+the root module, so running `make fetch` from the wrong directory leaves a stray
+`envs/<env>/fetched.auto.tfvars.json` beside the repo root —
+`ffreis-platform-org` has one. It is gitignored and harmless; delete it.
 
 ## Go CLI wrappers
 
