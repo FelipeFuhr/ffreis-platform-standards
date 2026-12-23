@@ -51,6 +51,14 @@ The account is owned by `ws-platform`. Projects do **not** share its key.
   (`<project>-deployer-boundary`) that denies any action on a resource tagged with a
   different `CostCenter`, and any create that requests one.
 
+Because that boundary is an IAM string comparison on a tag, `CostCenter` is an
+authorization input and not merely a billing label: two stacks passing the same
+`cost_center` can each act on the other's resources. That is sometimes the
+correct arrangement — shared multi-tenant infrastructure genuinely shares a cost
+centre — so it is a reviewed decision rather than a defect. The rules governing
+what a cost centre may name, and the anti-values rejected outright, are in
+[`TAGGING.md`](TAGGING.md).
+
 ### What the boundary does not cover
 
 Both of the boundary's Deny statements are guarded by `Null ... = "false"`, i.e. they
@@ -64,7 +72,8 @@ boundary. Two things close that gap:
    every resource a conforming stack creates carries `CostCenter` at create time.
 
 A stack that sets no `cost_center` gets **no boundary at all** rather than a vacuous
-one, and `fleet-tf-management.py --check` fails on that state so it stays visible.
+one, and `fleet-tf-management.py --check` fails on that state so it stays visible
+([`TAGGING.md`](TAGGING.md) R4).
 
 ## The CLI: `tfctl`
 
@@ -251,7 +260,10 @@ New infra repos get no Go CLI wrapper (`ffreis-project-templates` #86).
 `quality-kit/scripts/fleet-tf-management.py --check` fails on: a surviving
 `atlantis.yaml`; a `tf_working_dir` that does not exist on disk; a stack with no
 `envs/`; an apply workflow with no plan workflow; a stale or missing
-`tf-management` block in a repo's `AGENTS.md`; and a `configs/repos.yaml` that
-has drifted from disk. `ws audit` runs the same check under
+`tf-management` block in a repo's `AGENTS.md`; a `configs/repos.yaml` that
+has drifted from disk; and the tagging invariants in [`TAGGING.md`](TAGGING.md)
+— an anti-value such as `engineering`, or no `cost_center` at all. It additionally
+*warns*, without failing, on a cost centre shared by two stacks and on a
+`project`/`cost_center` mismatch. `ws audit` runs the same check under
 `terraform-management`, so a new stack that skips registration is a FAIL at the
 next session start rather than a discovery months later.
