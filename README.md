@@ -199,6 +199,10 @@ lefthook/                 shared lefthook configs (consumed via remotes:)
   bootstrap_lefthook.sh   per-repo lefthook-binary bootstrap (not a remote)
   scripts/                inlined hook helper scripts
 golangci/standard.yml     reference golangci-lint v2 config (copy to .golangci.yml)
+terraform/                fleet Terraform contracts (bound on every repo with a root stack)
+  MANAGEMENT.md           who may apply what: tiers, deployer roles, tfctl, the boundary
+  TAGGING.md              what every resource must carry; the cost_center rules
+  WORKSPACE-BOUNDARY.md   which workspace owns which stack
 scripts/
   check-repo-parity.sh    audit a repo against its Copier template
   install_act.sh          download pinned act binary into .bin/
