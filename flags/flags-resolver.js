@@ -37,14 +37,14 @@ const DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "
   }
 
   function lsGet(key) {
-    try { return global.localStorage.getItem(key); } catch (e) { return null; }
+    try { return global.localStorage.getItem(key); } catch { return null; }
   }
 
   function lsSet(key, value) {
     try {
       if (value === null) { global.localStorage.removeItem(key); }
       else { global.localStorage.setItem(key, value); }
-    } catch (e) { /* private mode / disabled storage — defaults still apply */ }
+    } catch { /* private mode / disabled storage — defaults still apply */ }
   }
 
   function declaredDefault(flag) {
