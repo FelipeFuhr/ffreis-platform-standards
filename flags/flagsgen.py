@@ -68,7 +68,7 @@ REPO_ROOT = HERE.parent
 # alters the BYTES emitted for an unchanged registry; consumers read the line
 # to tell which generator wrote the file sitting in their tree.
 GENERATOR_NAME = "ffreis-platform-standards/flags/flagsgen.py"
-GENERATOR_VERSION = "1.0.0"
+GENERATOR_VERSION = "1.0.1"
 
 RESOLVER_TEMPLATE = HERE / "flags-resolver.js"
 VALIDATOR_MODULE = REPO_ROOT / "scripts" / "validate-flag-registry.py"
@@ -419,7 +419,7 @@ def render_js(registry: dict, source: str, digest: str) -> str:
         "/*\n"
         + "\n".join(header)
         + "\n */\n"
-        + f"var REGISTRY = {literal};\n"
+        + f"const REGISTRY = {literal};\n"
         + RESOLVER_TEMPLATE.read_text(encoding="utf-8")
     )
 
