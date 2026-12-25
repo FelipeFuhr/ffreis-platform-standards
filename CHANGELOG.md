@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.13.0](https://github.com/FelipeFuhr/ffreis-platform-standards/compare/v1.12.0...v1.13.0) (2026-12-25)
+
+
+### Features
+
+* **flags:** ship flagsgen.py, the flag-registry projector two repos already call ([#122](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/122)) ([69ae5da](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/69ae5da0cdb1a906609831bc875289a5e6eb7688))
+* **lefthook:** make glob scoping work, and ship a correct opt-in rust pre-push ([#117](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/117)) ([64972fc](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/64972fc1671dd0ac3f2437a231b74e3734e40085))
+* **metrics:** add the metric registry standard and its validator ([#113](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/113)) ([45f723a](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/45f723aab970e319e1aa1c37482b3a777f7531d7))
+* **metrics:** report what a registry proves, not just whether it is well formed ([#114](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/114)) ([263a716](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/263a716ceca0778e136dd5c91043399db6e9f703))
+* **scripts:** add shared dev-gate secret resolver ([#120](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/120)) ([994f55b](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/994f55bded1fbf95cb83eb4db9e83efe3aa2b559))
+
+
+### Bug Fixes
+
+* **flags:** emit const/let and drop unused catch bindings in generated flags.js ([#126](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/126)) ([5261096](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/5261096389d57c62983798e1a20016dd876a6150))
+* **lefthook:** drop the redundant whole-tree pre-commit actionlint ([#118](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/118)) ([df9b96d](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/df9b96d7bf925f319b73fad2d290678f856d8581))
+* **mutation:** never score a mutants.out this run did not write ([#111](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/111)) ([e9119a9](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/e9119a9834dd92cb19c49f4f01b6578ae2a31b79))
+* **scripts:** silence SC2016 in the metric-registry selftest ([#119](https://github.com/FelipeFuhr/ffreis-platform-standards/issues/119)) ([357e3f6](https://github.com/FelipeFuhr/ffreis-platform-standards/commit/357e3f6d317be14eff30d8142c5d00015d06dd57))
+
 ## [1.12.0](https://github.com/FelipeFuhr/ffreis-platform-standards/compare/v1.11.1...v1.12.0) (2026-10-23)
 
 
