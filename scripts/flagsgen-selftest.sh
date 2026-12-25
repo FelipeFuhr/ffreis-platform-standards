@@ -20,7 +20,7 @@
 #   3. THE LANDMARKS THE CONSUMER GATES GREP FOR. `check_flags.py` does not
 #      regenerate to compare (deliberately — a second generator in a check would
 #      certify whatever it agreed with). It asserts textual properties of the
-#      output instead: a `var REGISTRY = {...};` literal that parses as JSON, a
+#      output instead: a `const REGISTRY = {...};` literal that parses as JSON, a
 #      synchronous boot before any DOMContentLoaded listener, exactly one such
 #      listener. Those regexes are reproduced below so a change HERE fails HERE
 #      rather than silently in five consumer repos.
@@ -229,7 +229,7 @@ declared = json.load(open(sys.argv[2], encoding="utf-8"))
 
 # Verbatim from ffreis-watermarker-detector-web/tools/check_flags.py.
 SHA_RE = re.compile(r"registry-sha256:\s*([0-9a-f]{64})")
-REGISTRY_LITERAL_RE = re.compile(r"^var REGISTRY = (\{.*?\n\});$", re.S | re.M)
+REGISTRY_LITERAL_RE = re.compile(r"^const REGISTRY = (\{.*?\n\});$", re.S | re.M)
 DOM_READY_RE = re.compile(r"addEventListener\(\s*['\"]DOMContentLoaded['\"]")
 
 problems = []
@@ -238,7 +238,7 @@ if not SHA_RE.search(toolbar):
 
 literal = REGISTRY_LITERAL_RE.search(toolbar)
 if not literal:
-    problems.append("no inlined `var REGISTRY = {...};` literal")
+    problems.append("no inlined `const REGISTRY = {...};` literal")
 else:
     shipped = json.loads(literal.group(1))
     identity = lambda f: (f["name"], json.dumps(f.get("default")), tuple(f.get("options", [])))
@@ -367,9 +367,9 @@ if got != want:
     problems.append(f".env round-trip differs:\n  want {want!r}\n  got  {got!r}")
 
 toolbar = (work / "src/assets/js/flags.js").read_text(encoding="utf-8")
-literal = re.search(r"^var REGISTRY = (\{.*?\n\});$", toolbar, re.S | re.M)
+literal = re.search(r"^const REGISTRY = (\{.*?\n\});$", toolbar, re.S | re.M)
 if not literal:
-    problems.append("the hostile value broke the `var REGISTRY = {...};` literal")
+    problems.append("the hostile value broke the `const REGISTRY = {...};` literal")
 else:
     shipped = json.loads(literal.group(1))["flags"][0]["default"]
     if shipped != want:

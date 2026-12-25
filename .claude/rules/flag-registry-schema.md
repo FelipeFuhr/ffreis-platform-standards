@@ -113,7 +113,7 @@ must not be traded away:
 `scripts/flagsgen-selftest.sh` (run by `make test` and by CI) is the behaviour
 lock, and it asserts the provenance contract itself against `sha256sum` rather
 than against the generator's own hashing. It also reproduces `check_flags.py`'s
-landmark regexes — the `var REGISTRY = {...};` literal, the synchronous boot
+landmark regexes — the `const REGISTRY = {...};` literal, the synchronous boot
 before any `DOMContentLoaded` listener, the single listener — so a change here
 fails here instead of silently in the consumer repos.
 

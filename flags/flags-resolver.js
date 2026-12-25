@@ -1,4 +1,4 @@
-var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.cloudfront.net"];
+const DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.cloudfront.net"];
 (function (global, doc) {
   'use strict';
 
@@ -19,8 +19,8 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   // changes a resolved value.
   // ---------------------------------------------------------------------
 
-  var KEY_PREFIX = 'dev.route.';
-  var QUERY_PREFIX = 'flag.';
+  const KEY_PREFIX = 'dev.route.';
+  const QUERY_PREFIX = 'flag.';
 
   function storageKey(flag) {
     return KEY_PREFIX + flag.category + '.' + flag.name;
@@ -37,14 +37,14 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   }
 
   function lsGet(key) {
-    try { return global.localStorage.getItem(key); } catch (e) { return null; }
+    try { return global.localStorage.getItem(key); } catch { return null; }
   }
 
   function lsSet(key, value) {
     try {
       if (value === null) { global.localStorage.removeItem(key); }
       else { global.localStorage.setItem(key, value); }
-    } catch (e) { /* private mode / disabled storage — defaults still apply */ }
+    } catch { /* private mode / disabled storage — defaults still apply */ }
   }
 
   function declaredDefault(flag) {
@@ -66,14 +66,14 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   // for exactly the reason in the banner above.
   function ingestQueryOverrides(flags, search) {
     if (!search || search.length < 2) { return; }
-    for (var part of search.slice(1).split('&')) {
-      var eq = part.indexOf('=');
+    for (const part of search.slice(1).split('&')) {
+      const eq = part.indexOf('=');
       if (eq < 0) { continue; }
-      var rawKey = decodeURIComponent(part.slice(0, eq).replaceAll('+', ' '));
+      const rawKey = decodeURIComponent(part.slice(0, eq).replaceAll('+', ' '));
       if (!rawKey.startsWith(QUERY_PREFIX)) { continue; }
-      var target = rawKey.slice(QUERY_PREFIX.length);
-      var rawValue = decodeURIComponent(part.slice(eq + 1).replaceAll('+', ' '));
-      for (var flag of flags) {
+      const target = rawKey.slice(QUERY_PREFIX.length);
+      const rawValue = decodeURIComponent(part.slice(eq + 1).replaceAll('+', ' '));
+      for (const flag of flags) {
         if (target !== flag.name && target !== flag.category + '.' + flag.name) { continue; }
         if (accepts(flag, rawValue)) { lsSet(storageKey(flag), rawValue); }
       }
@@ -85,16 +85,16 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   // session can never re-route a real user (and can never bill real inference).
   function resolveOne(flag, devHost) {
     if (!devHost || flag.binding === 'compile') { return declaredDefault(flag); }
-    var stored = lsGet(storageKey(flag));
+    const stored = lsGet(storageKey(flag));
     if (stored !== null && stored !== '' && accepts(flag, stored)) { return stored; }
     return declaredDefault(flag);
   }
 
   function buildApi(registry, devHost) {
-    var flags = registry.flags || [];
-    var byName = {};
-    var values = {};
-    for (var flag of flags) {
+    const flags = registry.flags || [];
+    const byName = {};
+    const values = {};
+    for (const flag of flags) {
       byName[flag.name] = flag;
       values[flag.name] = resolveOne(flag, devHost);
     }
@@ -119,7 +119,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
       },
       /** Persist a dev override. No-op on a production host. */
       set: function (name, value) {
-        var flag = byName[name];
+        const flag = byName[name];
         if (!flag || !devHost || !accepts(flag, value)) { return false; }
         lsSet(storageKey(flag), value);
         values[name] = value;
@@ -127,7 +127,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
       },
       /** Drop a dev override and fall back to the declared default. */
       reset: function (name) {
-        var flag = byName[name];
+        const flag = byName[name];
         if (!flag) { return false; }
         lsSet(storageKey(flag), null);
         values[name] = declaredDefault(flag);
@@ -150,7 +150,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   // per-feature switch" rule the registry itself follows.
   // ---------------------------------------------------------------------
   function applyGates(api, root) {
-    for (var node of (root || doc).querySelectorAll('[data-flag-gate]')) {
+    for (const node of (root || doc).querySelectorAll('[data-flag-gate]')) {
       node.hidden = !api.on(node.dataset.flagGate);
     }
   }
@@ -163,7 +163,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   // assigning an HTML string, so a strict frontend contract check passes and
   // no registry description can become markup.
   // ---------------------------------------------------------------------
-  var STYLE = [
+  const STYLE = [
     '.mf-devbar{position:fixed;right:1rem;bottom:1rem;z-index:99999;display:flex;',
     'flex-direction:column;align-items:stretch;gap:.5rem;max-width:26rem;',
     'font:.8125rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}',
@@ -188,7 +188,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   ].join('');
 
   function el(tag, cls, text) {
-    var node = doc.createElement(tag);
+    const node = doc.createElement(tag);
     if (cls) { node.className = cls; }
     if (text !== undefined && text !== null) { node.textContent = String(text); }
     return node;
@@ -197,43 +197,43 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   function mountToolbar(api) {
     if (doc.querySelector('.mf-devbar')) { return; }
 
-    var style = doc.createElement('style');
+    const style = doc.createElement('style');
     style.textContent = STYLE;
     doc.head.appendChild(style);
 
-    var bar = el('aside', 'mf-devbar');
+    const bar = el('aside', 'mf-devbar');
     bar.dataset.collapsed = lsGet('dev.toolbar.collapsed') === 'false' ? 'false' : 'true';
     bar.setAttribute('aria-label', 'Dev flag toolbar');
 
-    var toggle = el('button', 'mf-devbar-toggle', 'flags (' + (api.registry.flags || []).length + ')');
+    const toggle = el('button', 'mf-devbar-toggle', 'flags (' + (api.registry.flags || []).length + ')');
     toggle.type = 'button';
     toggle.addEventListener('click', function () {
-      var next = bar.dataset.collapsed === 'true' ? 'false' : 'true';
+      const next = bar.dataset.collapsed === 'true' ? 'false' : 'true';
       bar.dataset.collapsed = next;
       lsSet('dev.toolbar.collapsed', next);
     });
     bar.appendChild(toggle);
 
-    var body = el('div', 'mf-devbar-body');
+    const body = el('div', 'mf-devbar-body');
     body.appendChild(el('strong', null, api.project + ' — declared variation'));
 
-    var envBox = el('textarea');
+    const envBox = el('textarea');
     envBox.readOnly = true;
 
     function refreshEnv() { envBox.value = api.envLine(); }
 
-    var flags = api.registry.flags || [];
-    for (var flag of flags) {
+    const flags = api.registry.flags || [];
+    for (const flag of flags) {
       body.appendChild(renderRow(api, flag, refreshEnv));
     }
 
-    var foot = el('div', 'mf-devbar-foot');
+    const foot = el('div', 'mf-devbar-foot');
     foot.appendChild(el('span', 'mf-devbar-note', 'server env for the current dials:'));
     foot.appendChild(envBox);
-    var reset = el('button', 'mf-devbar-toggle', 'reset all to declared defaults');
+    const reset = el('button', 'mf-devbar-toggle', 'reset all to declared defaults');
     reset.type = 'button';
     reset.addEventListener('click', function () {
-      for (var flag of flags) { api.reset(flag.name); }
+      for (const flag of flags) { api.reset(flag.name); }
       global.location.reload();
     });
     foot.appendChild(reset);
@@ -245,20 +245,20 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   }
 
   function renderRow(api, flag, refreshEnv) {
-    var row = el('div', 'mf-devbar-row');
-    var label = el('label');
+    const row = el('div', 'mf-devbar-row');
+    const label = el('label');
     label.appendChild(el('span', null, flag.env));
     label.appendChild(el('span', 'mf-devbar-tag', flag.kind + '/' + flag.category));
     if (flag.cost_guard) { label.appendChild(el('span', 'mf-devbar-tag cost', 'cost')); }
     row.appendChild(label);
 
-    var live = flag.binding === 'runtime' && flag.scope !== 'env' && flag.scope !== 'global';
-    var control;
+    const live = flag.binding === 'runtime' && flag.scope !== 'env' && flag.scope !== 'global';
+    let control;
 
     if (flag.effect === 'route') {
       control = doc.createElement('select');
-      for (var option of flag.options || []) {
-        var opt = doc.createElement('option');
+      for (const option of flag.options || []) {
+        const opt = doc.createElement('option');
         opt.value = option;
         opt.textContent = option + (option === api.defaultOf(flag.name) ? ' (default)' : '');
         control.appendChild(opt);
@@ -272,9 +272,9 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
 
     control.disabled = !live;
     control.addEventListener('change', function () {
-      var next = flag.effect === 'route' ? control.value : String(control.checked);
+      const next = flag.effect === 'route' ? control.value : String(control.checked);
       if (flag.cost_guard && next !== api.defaultOf(flag.name)) {
-        var ok = global.confirm(
+        const ok = global.confirm(
           flag.env + ' = ' + next + ' can incur real cost (paid inference, live buckets).\n' +
           'The declared default ' + api.defaultOf(flag.name) + ' is the guarded one. Continue?'
         );
@@ -290,7 +290,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
     });
     row.appendChild(control);
 
-    var note = flag.description || '';
+    let note = flag.description || '';
     if (!live) {
       note = '[' + (flag.binding === 'compile' ? 'compile-bound' : flag.scope + '-scoped') +
         ' — set ' + flag.env + ' where the service runs, then restart] ' + note;
@@ -305,7 +305,7 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
   // script's own top-level code and before any DOMContentLoaded listener
   // anywhere in the page has been invoked.
   // =====================================================================
-  var currentScript = doc.currentScript;
+  const currentScript = doc.currentScript;
   if (currentScript && (currentScript.defer || currentScript.async)) {
     // A deferred/async load re-introduces exactly the bug the banner
     // describes, so say so loudly instead of resolving wrong values quietly.
@@ -315,9 +315,9 @@ var DEV_HOSTS = ["localhost", "127.0.0.1", "::1", "*.local", "*.ffreis.com", "*.
     );
   }
 
-  var devHost = isDevHost(global.location ? global.location.hostname : '');
+  const devHost = isDevHost(global.location ? global.location.hostname : '');
   ingestQueryOverrides(REGISTRY.flags || [], global.location ? global.location.search : '');
-  var api = buildApi(REGISTRY, devHost);
+  const api = buildApi(REGISTRY, devHost);
   global.DevFlags = api;
 
   // DOM work only — no resolved value changes below this line.
