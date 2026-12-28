@@ -336,7 +336,28 @@ release:
         if make -n osv-scan >/dev/null 2>&1; then
           make osv-scan
         elif command -v osv-scanner >/dev/null 2>&1; then
-          osv-scanner scan --recursive .
+          # osv-scanner's own exit-code contract: 0 = ran, clean; 1 = ran,
+          # vulnerabilities found (must still fail the gate); 128 = did not
+          # run at all. That last case is not just "crashed" -- a repo with
+          # no package manifest anywhere (a Copier template, a reusable
+          # GitHub Actions workflow library) deterministically prints
+          # "No package sources found, --help for usage information." and
+          # exits 128, every time, for every such repo. Matches the fleet's
+          # existing "nothing to scan is a pass, and must say so" convention
+          # (see ffreis-workflows-general AGENTS.md rule 9 on grype's
+          # zero-package case) -- conflating it with a real scanner failure
+          # blocks every minor/major-bump release on this class of repo
+          # forever, for a condition that will never change.
+          set +e
+          osv_output="$(osv-scanner scan --recursive . 2>&1)"
+          osv_exit=$?
+          set -e
+          echo "$osv_output"
+          if [[ $osv_exit -eq 128 ]] && echo "$osv_output" | grep -q "No package sources found"; then
+            echo "osv-scan: no package manifests anywhere in this tree -- nothing to scan, treating as a pass."
+          elif [[ $osv_exit -ne 0 ]]; then
+            exit "$osv_exit"
+          fi
         else
           echo "skip: no 'osv-scan' target and osv-scanner not installed"
         fi
