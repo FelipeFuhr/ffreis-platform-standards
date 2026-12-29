@@ -13,9 +13,11 @@
 #     --template terraform-infra <repo-dir>         # override autodetect
 #   bash quality-kit/scripts/check-repo-parity.sh --verbose <repo-dir>
 #
-# Auto-detects the template from <repo-dir>/.copier-answers.yaml (specifically
-# the `_src_path` line). If the file is missing, exits 4 with the suggested
-# `copier copy …` command to either scaffold cleanly or backfill the answers.
+# Auto-detects the template from <repo-dir>/.copier-answers.yaml (the
+# `_subdirectory` line, falling back to `_src_path` for older hand-backfilled
+# files that fold it in there instead). If the file is missing, exits 4 with
+# the suggested `copier copy …` command to either scaffold cleanly or
+# backfill the answers.
 #
 # Output (one path per line; exit code reflects MISSING count):
 #   MISSING: <path>      file present in template, absent in repo
@@ -108,12 +110,23 @@ TEMPLATE_NAME=""
 if [[ -n "$TEMPLATE_OVERRIDE" ]]; then
     TEMPLATE_NAME="$TEMPLATE_OVERRIDE"
 elif [[ -f "$ANSWERS_FILE" ]]; then
-    # Parse the _src_path line. Expected format:
-    #   _src_path: gh:FelipeFuhr/ffreis-project-templates --subdirectory templates/<name>
-    # or a workspace-local path. We just grep for the templates/<name> suffix.
-    src_line=$(grep -E '^_src_path:' "$ANSWERS_FILE" | head -1 || true)
-    if [[ -n "$src_line" ]]; then
-        TEMPLATE_NAME=$(echo "$src_line" | sed -nE 's|.*templates/([a-zA-Z0-9_-]+).*|\1|p')
+    # Copier's real answers-file schema records the template subdirectory in
+    # its own `_subdirectory` key, separate from `_src_path` -- that's the
+    # authoritative source whenever present, and what every correctly-formed
+    # answers file in the fleet actually has. A handful of hand-backfilled
+    # files instead fold the subdirectory into `_src_path` itself (e.g.
+    # `_src_path: gh:...templates --subdirectory templates/<name>`, copied
+    # from the `copier copy` CLI invocation rather than its answers-file
+    # schema); fall back to extracting it from there for those.
+    subdir_line=$(grep -E '^_subdirectory:' "$ANSWERS_FILE" | head -1 || true)
+    if [[ -n "$subdir_line" ]]; then
+        TEMPLATE_NAME=$(echo "$subdir_line" | sed -nE 's|^_subdirectory:\s*templates/([a-zA-Z0-9_-]+).*|\1|p')
+    fi
+    if [[ -z "$TEMPLATE_NAME" ]]; then
+        src_line=$(grep -E '^_src_path:' "$ANSWERS_FILE" | head -1 || true)
+        if [[ -n "$src_line" ]]; then
+            TEMPLATE_NAME=$(echo "$src_line" | sed -nE 's|.*templates/([a-zA-Z0-9_-]+).*|\1|p')
+        fi
     fi
 fi
 
@@ -122,18 +135,21 @@ if [[ -z "$TEMPLATE_NAME" ]]; then
 $PROGNAME: no template detected.
 
 The repo at $REPO_DIR has no .copier-answers.yaml, or the file does not
-record a _src_path matching templates/<name>. Either:
+record a _subdirectory (or _src_path) matching templates/<name>. Either:
 
   1. Pass --template <name> explicitly to compare against a specific
      template:
        bash $0 --template terraform-infra $REPO_DIR
 
   2. Backfill .copier-answers.yaml so this script (and future
-     \`copier update\`) can find the template automatically. Example:
+     \`copier update\`) can find the template automatically. Example --
+     note _src_path and _subdirectory are SEPARATE keys, matching what a
+     real \`copier copy\`/\`copier update\` run actually writes:
 
        cat > $REPO_DIR/.copier-answers.yaml <<'YAML'
        _commit: HEAD
-       _src_path: gh:FelipeFuhr/ffreis-project-templates --subdirectory templates/terraform-infra
+       _src_path: gh:FelipeFuhr/ffreis-project-templates
+       _subdirectory: templates/terraform-infra
        repo_name: <basename of the repo>
        github_org: FelipeFuhr
        # … other answers per templates/<name>/copier.yml
