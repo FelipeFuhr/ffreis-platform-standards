@@ -82,6 +82,25 @@ Never push directly to `main` or `develop` — always use a PR, even for sync me
 | `STALE_ENABLED` | `'true'` or `'false'` | Repo variables |
 | `BUILDS_BUCKET` | S3 builds bucket name | Environment variables (`prod`, `*-dev`) |
 
+**Gate polarity — one form, no exceptions:**
+
+| Gate form | Unset means | Use |
+|---|---|---|
+| `if: vars.X_ENABLED == 'true'` | **disabled** | **Canonical.** The form every archetype template scaffolds. |
+| `if: vars.X_ENABLED != 'false'` | enabled | Never. Inverts the fleet default silently. |
+
+**Unset means disabled.** A workflow `if:` compares the variable as a string, so
+under the canonical form `'false'` and unset are indistinguishable — `'true'` is
+the only enabling value. Never write a comment telling a reader to "disable by
+setting `'false'`": under `== 'true'` that instruction is a no-op.
+
+`configure-repo-settings.sh` sets all three `*_ENABLED` variables explicitly, so
+unset should not occur in a configured repo. That is precisely why polarity drift
+survives unnoticed — the gate that disagrees still behaves correctly in every
+repo the script has touched, and only misbehaves on the one that it has not.
+Fix polarity at the source rather than relying on the variable always being set:
+**a check that never runs is indistinguishable from a check that passes.**
+
 ### Local dev
 
 ```bash
